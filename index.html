@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>САНКИ: Горка Частнякова</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -42,8 +42,21 @@ body{overflow:hidden;font-family:'Russo One',system-ui,sans-serif;background:#d9
 
 #startScreen,#gameover{
   position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;color:#fff;text-align:center;overflow:hidden;
+  color:#fff;text-align:center;overflow-y:auto;overflow-x:hidden;
+  padding:20px 12px calc(28px + env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;
 }
+.screenInner{
+  margin:auto;display:flex;flex-direction:column;align-items:center;
+  width:100%;max-width:640px;position:relative;z-index:2;
+}
+.rulesToggle{
+  font-family:'Russo One',system-ui,sans-serif;
+  font-size:15px;color:#cfe8ff;background:rgba(255,255,255,.12);
+  border:1px solid rgba(150,210,255,.35);border-radius:999px;padding:11px 24px;
+  margin-top:12px;margin-bottom:14px;cursor:pointer;letter-spacing:.5px;min-height:44px;
+}
+.rulesToggle:hover{background:rgba(255,255,255,.2)}
 #startScreen{background:linear-gradient(160deg,rgba(40,70,100,.20),rgba(10,20,34,.34));backdrop-filter:blur(8px)}
 #gameover{display:none;background:radial-gradient(circle at 50% 40%,rgba(20,44,84,.82),rgba(3,8,18,.94))}
 
@@ -63,9 +76,15 @@ body{overflow:hidden;font-family:'Russo One',system-ui,sans-serif;background:#d9
 .rulesCard{
   background:linear-gradient(180deg,rgba(12,22,36,.72),rgba(6,12,22,.85));
   border:1px solid rgba(150,210,255,.25);
-  border-radius:18px;padding:18px 24px;margin-bottom:16px;max-width:560px;
-  text-align:left;font-size:15px;line-height:1.75;position:relative;z-index:2;
+  border-radius:18px;max-width:560px;width:100%;
+  text-align:left;position:relative;z-index:2;
   backdrop-filter:blur(8px);
+  max-height:0;opacity:0;visibility:hidden;overflow:hidden;margin-bottom:0;
+  transition:max-height .4s ease,opacity .3s ease,margin .35s ease,visibility .3s;
+}
+.rulesCard.open{
+  opacity:1;visibility:visible;overflow-y:auto;margin-bottom:16px;
+  padding:18px 24px;font-size:15px;line-height:1.7;max-height:min(560px,60vh);
   box-shadow:0 12px 34px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);
 }
 .rulesCard b{color:#8fd0ff}
@@ -138,6 +157,21 @@ body{overflow:hidden;font-family:'Russo One',system-ui,sans-serif;background:#d9
 #catchFx{position:fixed;inset:0;pointer-events:none;z-index:21;display:none}
 .fxParticle{position:absolute;width:9px;height:9px;border-radius:2px;pointer-events:none}
 canvas{display:block;touch-action:none}
+
+/* Мобильная подгонка: крупные кнопки, компактные панели, без перекрытий */
+@media (max-width:760px),(max-height:640px){
+  .rulesCard.open{font-size:13.5px;line-height:1.55;padding:13px 15px}
+  .btn{font-size:19px;padding:14px 42px;min-height:52px;min-width:190px}
+  .tiltBtn{min-height:44px}
+  .rulesToggle{font-size:14px;padding:10px 20px}
+  #hint{display:none}
+  .goCard{min-width:min(300px,86vw);padding:18px 20px}
+  #hud{gap:6px;font-size:15px}
+  #hud .stat{height:32px;padding:5px 12px;min-width:92px}
+  #muteBtn{min-width:44px;min-height:44px;padding:8px 14px}
+  #startScreen h1,#gameover h1{font-size:clamp(26px,7.5vw,44px)}
+  .subtitle{font-size:13px;margin-bottom:14px}
+}
 </style>
 </head>
 <body>
@@ -155,9 +189,14 @@ canvas{display:block;touch-action:none}
 <div id="catchFx"></div>
 
 <div id="startScreen">
-  <h1>🛷 САНКИ<br><em>Горка Частнякова</em></h1>
-  <div class="subtitle">КАТИСЬ С ГОРКИ ЧАСТНЯКОВА МИМО ЦЕРКВУШКИ</div>
-  <div class="rulesCard">
+  <div class="screenInner">
+    <h1>🛷 САНКИ<br><em>Горка Частнякова</em></h1>
+    <div class="subtitle">КАТИСЬ С ГОРКИ ШАБОЛДА МИМО ЦЕРКВУШКИ</div>
+    <button class="btn" id="startBtn">Поехали!</button>
+    <button class="tiltBtn" id="tiltBtn" style="display:none">📱 Разрешить наклон</button>
+    <div class="bestLine" id="startBest"></div>
+    <button class="rulesToggle" id="rulesToggle">📋 Правила игры <span id="rulesArrow">▾</span></button>
+    <div class="rulesCard" id="rulesCard">
     <div>📱 <b>Наклон телефона</b> — руль (или ←/→, свайпы).</div>
     <div>⬆️ <b>Прыжок</b> — тап сверху; в воздухе можно ещё раз!</div>
     <div>⚡ <b>Буст</b> — держи ↓ или тапай низ экрана.</div>
@@ -165,17 +204,18 @@ canvas{display:block;touch-action:none}
     <div>🍺 <b>Квас</b> — полное топливо буста и неуязвимость!</div>
     <div>🌲 Деревья, камни, колодцы — крах, объезжай!</div>
     <div>🚧 Заборы, пеньки, снеговики — перепрыгивай!</div>
-    <div>🛷 <b>Трамплины</b> — влети и сигани выше! Двойной прыжок в воздухе — трюк +20.</div>
-    <div>💨 Промчался впритирку к препятствию — «лихо!» +5.</div>
     <div>🐔 Куры и 🐕 собаки отнимают 15 очков — берегись.</div>
     <div>❄️ Катишься с наклонной горки — скорость растёт сама!</div>
+    <div>🛫 <b>Трамплин</b> подбросит в небо: +10, а с него можно прыгать ещё!</div>
+    <div>💫 <b>Второй прыжок в воздухе</b> — трюк +20.</div>
+    <div>💨 Промчался впритирку к препятствию — «Лихо!» +5.</div>
+    <div>🏁 Каждые 2 метра пути — ещё +1 к счёту.</div>
+    </div>
   </div>
-  <button class="btn" id="startBtn">Поехали!</button>
-  <button class="tiltBtn" id="tiltBtn" style="display:none">📱 Разрешить наклон</button>
-  <div class="bestLine" id="startBest"></div>
 </div>
 
 <div id="gameover">
+  <div class="screenInner">
   <h1 id="goTitle">ПРОИГРАЛ!</h1>
   <div class="goCard">
     <div class="goSub">Но ты неплохо прокатился!</div>
@@ -185,6 +225,7 @@ canvas{display:block;touch-action:none}
     <div id="newRecord">🎉 НОВЫЙ РЕКОРД!</div>
   </div>
   <button class="btn" id="retryBtn">Ещё раз</button>
+  </div>
 </div>
 
 <div id="hint"><kbd>←</kbd> <kbd>→</kbd> руль · <kbd>↑</kbd> прыжок · <kbd>↓</kbd> буст · наклон и тапы на телефоне</div>
@@ -490,16 +531,6 @@ for(let i=0;i<DRIFT_COUNT;i++){
   const sd=Math.random()<0.5?-1:1;
   driftData.push({x:sd*(5.5+Math.random()*14),z:-20-Math.random()*200,s:0.6+Math.random()*1.1});
 }
-// Снежные валы, окаймляющие трассу (как в оригинале)
-const EDGE_COUNT=84;
-const edgeMesh=new THREE.InstancedMesh(new THREE.SphereGeometry(0.6,7,6),snowM,EDGE_COUNT);
-edgeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-scene.add(edgeMesh);
-const edgeData=[];
-for(let i=0;i<EDGE_COUNT;i++){
-  const side=i%2?1:-1;
-  edgeData.push({side,x:side*(5.55+Math.random()*0.9),z:-20-Math.random()*200,s:0.8+Math.random()*0.7});
-}
 const ROCK_COUNT=60;
 const rockGeo=new THREE.SphereGeometry(0.5,6,5);
 const rockMesh=new THREE.InstancedMesh(rockGeo,iceM,ROCK_COUNT);
@@ -509,6 +540,17 @@ const rockData=[];
 for(let i=0;i<ROCK_COUNT;i++){
   const sd=Math.random()<0.5?-1:1;
   rockData.push({x:sd*(6+Math.random()*13),z:-20-Math.random()*200,s:0.35+Math.random()*0.7});
+}
+// Снежные валы, ограждающие трассу
+const BANK_COUNT=160;
+const bankGeo=new THREE.SphereGeometry(0.6,7,5);
+const bankMesh=new THREE.InstancedMesh(bankGeo,mat(0xf2f7fc),BANK_COUNT);
+bankMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(bankMesh);
+const bankData=[];
+for(let i=0;i<BANK_COUNT;i++){
+  const sd=i%2?1:-1;
+  bankData.push({x:sd*(5.3+Math.random()*1.6),z:-20-Math.random()*220,s:0.7+Math.random()*1.1});
 }
 const _iwM=new THREE.Matrix4(),_iwQ=new THREE.Quaternion(),_iwP=new THREE.Vector3(),_iwS=new THREE.Vector3(),_iwE=new THREE.Euler();
 function updateInstancedWorld(moveZ){
@@ -545,14 +587,6 @@ function updateInstancedWorld(moveZ){
     driftMesh.setMatrixAt(i,_iwM);
   }
   driftMesh.instanceMatrix.needsUpdate=true;
-  for(let i=0;i<EDGE_COUNT;i++){
-    const d=edgeData[i];
-    d.z+=moveZ;
-    if(d.z>20){d.z-=220;d.s=0.8+Math.random()*0.7;d.x=d.side*(5.55+Math.random()*0.9);}
-    _iwM.compose(_iwP.set(d.x,0.14,d.z),_iwQ,_iwS.set(d.s,d.s*0.42,d.s*1.5));
-    edgeMesh.setMatrixAt(i,_iwM);
-  }
-  edgeMesh.instanceMatrix.needsUpdate=true;
   for(let i=0;i<ROCK_COUNT;i++){
     const d=rockData[i];
     d.z+=moveZ;
@@ -561,6 +595,19 @@ function updateInstancedWorld(moveZ){
     rockMesh.setMatrixAt(i,_iwM);
   }
   rockMesh.instanceMatrix.needsUpdate=true;
+  for(let i=0;i<BANK_COUNT;i++){
+    const d=bankData[i];
+    d.z+=moveZ;
+    if(d.z>20){
+      d.z-=240;
+      const sd=Math.random()<0.5?-1:1;
+      d.x=sd*(5.3+Math.random()*1.6);
+      d.s=0.7+Math.random()*1.1;
+    }
+    _iwM.compose(_iwP.set(d.x,0.05,d.z),_iwQ,_iwS.set(d.s*2.4,d.s*0.7,d.s*3.2));
+    bankMesh.setMatrixAt(i,_iwM);
+  }
+  bankMesh.instanceMatrix.needsUpdate=true;
 }
 
 const shadowMat=new THREE.MeshBasicMaterial({color:0x6f8ba8,transparent:true,opacity:0.25,depthWrite:false});
@@ -621,40 +668,6 @@ const shield=new THREE.Mesh(sph(1.05,16),new THREE.MeshBasicMaterial({color:0x7f
 shield.position.y=0.7;shield.visible=false;player.add(shield);
 const playerShadow=new THREE.Mesh(circ(0.55,20),shadowMat);
 playerShadow.rotation.x=-Math.PI/2;playerShadow.position.y=0.04;scene.add(playerShadow);
-
-// След от полозьев на снегу
-const TRAIL_COUNT=28;
-const trailPool=[];
-const trailGeo=plane(0.13,2.4);
-for(let i=0;i<TRAIL_COUNT;i++){
-  const tm=new THREE.MeshBasicMaterial({color:0xb9d2ea,transparent:true,opacity:0.4,depthWrite:false});
-  const m=new THREE.Mesh(trailGeo,tm);
-  m.rotation.x=-Math.PI/2;m.visible=false;m.position.y=0.03;
-  scene.add(m);trailPool.push(m);
-}
-let trailAcc=0;
-function updateTrail(dt,moveZ,on){
-  for(const m of trailPool){
-    if(!m.visible)continue;
-    m.position.z+=moveZ;
-    m.material.opacity-=dt*0.22;
-    if(m.material.opacity<=0.02||m.position.z>14)m.visible=false;
-  }
-  if(on&&playerY<0.06){
-    trailAcc+=moveZ;
-    if(trailAcc>1.15){
-      trailAcc=0;
-      for(const side of[-1,1]){
-        for(const m of trailPool){
-          if(m.visible)continue;
-          m.visible=true;m.material.opacity=0.42;
-          m.position.set(playerX+side*0.38,0.03,0.4);
-          break;
-        }
-      }
-    }
-  }
-}
 
 // ==================== ДЕКОРАЦИИ ====================
 function createSpruce(x,z,scale){
@@ -820,18 +833,15 @@ function createObstacle(type,x,z){
     g.add(st);
     g.userData={type:'stump',jumpClear:0.55};
   }else if(type==='ramp'){
-    const rmp=new THREE.Group();
-    const rBase=new THREE.Mesh(box(1.8,0.5,1.3),woodD);rBase.position.set(0,0.25,0.25);rmp.add(rBase);
-    const rSlope=new THREE.Mesh(box(1.8,0.12,1.7),woodM);
-    rSlope.position.set(0,0.44,-0.2);rSlope.rotation.x=0.42;rmp.add(rSlope);
-    const rCap=new THREE.Mesh(box(1.84,0.1,1.6),snowM);
-    rCap.position.set(0,0.58,-0.18);rCap.rotation.x=0.42;rmp.add(rCap);
-    const rEdge=new THREE.Mesh(box(1.84,0.09,0.22),mat(0xffd54a));rEdge.position.set(0,0.82,-0.95);rmp.add(rEdge);
-    for(const rx of[-0.85,0.85]){
-      const rSide=new THREE.Mesh(box(0.1,0.34,1.7),woodD);rSide.position.set(rx,0.44,-0.2);rSide.rotation.x=0.42;rmp.add(rSide);
+    const wedge=new THREE.Mesh(box(2.4,0.55,2.1),woodM);
+    wedge.rotation.x=0.3;wedge.position.y=0.26;g.add(wedge);
+    for(const sx of[-1.05,1.05]){
+      const side=new THREE.Mesh(box(0.14,0.5,2.3),woodD);
+      side.rotation.x=0.3;side.position.set(sx,0.3,0);g.add(side);
     }
-    g.add(rmp);
-    g.userData={type:'ramp',jumpClear:0,ramp:true};
+    const strip=new THREE.Mesh(box(1.9,0.09,2.1),snowM);
+    strip.rotation.x=0.3;strip.position.y=0.56;g.add(strip);
+    g.userData={type:'ramp',jumpClear:99,ramp:true};
   }
   g.position.set(x,0,z);
   addShadow(g,type==='spruce'||type==='well'?1.1:0.9);
@@ -1040,7 +1050,7 @@ function updateStreaks(dt,speed){
   }
 }
 // Снегопад
-const SNOW_COUNT=160;
+const SNOW_COUNT=170;
 const snowFlakes=[];
 const flakeGeo=new THREE.SphereGeometry(0.07,5,4);
 const flakeMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.85});
@@ -1068,7 +1078,7 @@ let boostEnergy=1,boostHeld=false,boostHeldTouch=false,boostTapT=0,boostWas=fals
 let invulnT=0;
 let playerX=0,playerY=0,playerVY=0,jumpsLeft=2;
 let steerKeys=0,steerSwipe=0,tiltSteer=0,keyL=false,keyR=false;
-let spawnAcc=0,nextGap=7,sprayAcc=0,landT=0,curSteer=0,distAcc=0;
+let spawnAcc=0,nextGap=7,sprayAcc=0,landT=0,distScoreAcc=0,cameraRoll=0,lastSteer=0,trailAcc=0,trailIdx=0;
 const clock=new THREE.Clock();
 let best=0;try{best=parseInt(localStorage.getItem('sanky_best')||'0',10)||0;}catch(e){}
 const $=id=>document.getElementById(id);
@@ -1120,8 +1130,7 @@ function doJump(){
     playerVY=7.2;jumpsLeft=0;
     playSfx('jump');vib(15);
     emitSnowBurst(playerX,0.6,0.2,6);
-    score+=20;
-    popup('⚡ ТРЮК +20','#ffd93d');
+    score+=20;popup('+20 ТРЮК!','#ffd54a');
   }
 }
 
@@ -1139,7 +1148,7 @@ function spawnPickupRow(){
     }
   }else createPickup(kind,x,-198);
 }
-const OB_TYPES=['spruce','rock','fence','fence','stump','snowman','ramp','well','spruce','rock','stump','ramp'];
+const OB_TYPES=['spruce','rock','fence','fence','stump','snowman','well','spruce','rock','stump','ramp','ramp'];
 function spawnObstacle(){
   const type=OB_TYPES[Math.floor(Math.random()*OB_TYPES.length)];
   const x=(Math.random()*2-1)*3.6;
@@ -1179,35 +1188,61 @@ const churches=[
   {o:createChurch(-11.5,-240,-1),cycle:320}
 ];
 
-// Стартовые арки-баннеры
+// Арки-баннеры «ГОРКА ЧАСТНЯКОВА» над трассой
 function makeBannerTexture(){
-  const c=document.createElement('canvas');c.width=512;c.height=72;
+  const c=document.createElement('canvas');c.width=512;c.height=128;
   const ctx=c.getContext('2d');
-  ctx.font='bold 46px Arial,sans-serif';
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.lineWidth=7;ctx.strokeStyle='#5a1010';ctx.strokeText('ГОРКА ЧАСТНЯКОВА',256,38);
-  ctx.fillStyle='#ffffff';ctx.fillText('ГОРКА ЧАСТНЯКОВА',256,38);
-  const tex=new THREE.CanvasTexture(c);
-  tex.colorSpace=THREE.SRGBColorSpace;
-  return tex;
+  const g=ctx.createLinearGradient(0,0,0,128);
+  g.addColorStop(0,'#d84f3d');g.addColorStop(1,'#a32e22');
+  ctx.fillStyle=g;ctx.fillRect(0,0,512,128);
+  ctx.fillStyle='rgba(255,255,255,0.85)';
+  for(let i=0;i<26;i++){ctx.beginPath();ctx.arc(Math.random()*512,Math.random()*9+2,2.5+Math.random()*4,0,Math.PI*2);ctx.fill();}
+  ctx.fillStyle='#ffd54a';
+  ctx.font='bold 46px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('ГОРКА ЧАСТНЯКОВА',256,68);
+  const tex=new THREE.CanvasTexture(c);tex.anisotropy=4;return tex;
 }
-function createBanner(z){
+const bannerTex=makeBannerTexture();
+const arches=[];
+function createArch(z0){
   const g=new THREE.Group();
-  const bannerTex=makeBannerTexture();
-  for(const sx of[-5.4,5.4]){
-    const p=new THREE.Mesh(cyl(0.12,0.15,3.8,8),woodD);p.position.set(sx,1.9,0);g.add(p);
-    const cap=new THREE.Mesh(sph(0.22,8),snowM);cap.position.set(sx,3.9,0);g.add(cap);
+  const pm=mat(0x6b4423);
+  for(const sx of[-6.2,6.2]){
+    const post=new THREE.Mesh(box(0.35,5.6,0.35),pm);post.position.set(sx,2.8,0);g.add(post);
+    const cap=new THREE.Mesh(box(0.45,0.14,0.45),snowM);cap.position.set(sx,5.65,0);g.add(cap);
   }
-  const bar=new THREE.Mesh(box(11.2,0.95,0.16),mat(0xc0392b));bar.position.set(0,3.45,0);g.add(bar);
-  const face=new THREE.Mesh(plane(10.6,0.78),new THREE.MeshBasicMaterial({map:bannerTex,transparent:true}));
-  face.position.set(0,3.45,0.11);g.add(face);
-  const face2=face.clone();face2.position.z=-0.11;face2.rotation.y=Math.PI;g.add(face2);
-  const top=new THREE.Mesh(box(11.2,0.14,0.22),snowM);top.position.set(0,3.98,0);g.add(top);
-  const rope=new THREE.Mesh(box(11.2,0.05,0.05),mat(0x5d4030));rope.position.set(0,4.02,0);g.add(rope);
-  g.position.set(0,0,z);
-  return g;
+  const beam=new THREE.Mesh(box(13,0.5,0.4),pm);beam.position.y=5.4;g.add(beam);
+  for(let i=0;i<8;i++){
+    const flag=new THREE.Mesh(box(0.28,0.34,0.02),mat(i%2?0xffd54a:0xffffff));
+    flag.position.set(-4.2+i*1.2,5.0,0.24);g.add(flag);
+  }
+  const banner=new THREE.Mesh(plane(9.5,2.1),new THREE.MeshBasicMaterial({map:bannerTex,side:THREE.DoubleSide}));
+  banner.position.y=4.1;g.add(banner);
+  g.position.set(0,0,z0);scene.add(g);arches.push(g);
 }
-const banners=[createBanner(-60),createBanner(-380)];
+createArch(-140);createArch(-300);
+
+// След от полозьев за санками
+const TRAIL_COUNT=36;
+const trailMeshes=[];
+for(let i=0;i<TRAIL_COUNT;i++){
+  const m=new THREE.Mesh(plane(0.95,0.9),new THREE.MeshBasicMaterial({color:0xdfeefc,transparent:true,opacity:0,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;m.visible=false;scene.add(m);trailMeshes.push(m);
+}
+function spawnTrailSeg(){
+  const m=trailMeshes[trailIdx];trailIdx=(trailIdx+1)%TRAIL_COUNT;
+  m.position.set(playerX,0.03,0.55);
+  m.visible=true;m.userData.life=1;
+}
+function updateTrail(moveZ,dt){
+  for(const m of trailMeshes){
+    if(!m.visible)continue;
+    m.position.z+=moveZ;
+    m.userData.life-=dt*1.4;
+    if(m.userData.life<=0){m.visible=false;continue;}
+    m.material.opacity=m.userData.life*0.5;
+  }
+}
 function updateScenery(moveZ){
   for(const s of scenery){
     s.position.z+=moveZ;
@@ -1222,9 +1257,9 @@ function updateScenery(moveZ){
     c.o.position.z+=moveZ;
     if(c.o.position.z>40)c.o.position.z-=320;
   }
-  for(const b of banners){
-    b.position.z+=moveZ;
-    if(b.position.z>40)b.position.z-=440;
+  for(const a of arches){
+    a.position.z+=moveZ;
+    if(a.position.z>40)a.position.z-=320;
   }
 }
 
@@ -1236,27 +1271,19 @@ function updateObstacles(moveZ){
     if(o.position.z>16){scene.remove(o);obstacles.splice(i,1);continue;}
     if(!started||gameOver)continue;
     const zw=1.35+moveZ*0.55;
-    const u=o.userData;
-    if(!u.passed&&o.position.z>1.6){
-      u.passed=true;
-      const dxm=Math.abs(o.position.x-playerX);
-      if(!u.ramp&&started&&!gameOver&&dxm>0.95&&dxm<2.15){
-        score+=5;
-        popup('+5 лихо!','#8fd0ff');
-        playSfx('pick');
-      }
+    const dxNear=Math.abs(o.position.x-playerX);
+    // Трамплин: подбрасывает в небо вместо краха
+    if(o.userData.ramp&&Math.abs(o.position.z)<zw&&dxNear<1.15&&playerY<1.0){
+      playerVY=Math.max(playerVY,9.5+baseSpeed*0.18);
+      playerY=Math.max(playerY,0.05);
+      jumpsLeft=2;
+      playSfx('jump');vib(25);
+      score+=10;popup('🛫 ТРАМПЛИН +10','#8fd0ff');
+      emitSnowBurst(o.position.x,0.6,o.position.z,10);
+      continue;
     }
-    if(Math.abs(o.position.z)<zw&&Math.abs(o.position.x-playerX)<0.95){
-      if(u.ramp){
-        if(started&&!gameOver&&playerY<=0.08){
-          playerVY=12.2;jumpsLeft=1;playerY=0.02;
-          playSfx('boost');vib([20,25,20]);
-          popup('🚀 ТРАМПЛИН!','#ffd93d');
-          emitSnowBurst(playerX,0.4,0.4,12);
-          score+=10;
-        }
-        continue;
-      }
+    if(Math.abs(o.position.z)<zw&&dxNear<0.95){
+      const u=o.userData;
       if(invulnT>0){
         playSfx('smash');vib(40);
         emitSnowBurst(o.position.x,0.9,o.position.z,14);
@@ -1267,6 +1294,14 @@ function updateObstacles(moveZ){
       if(u.jumpClear<50&&playerY>u.jumpClear)continue;
       doCrash();
       return;
+    }
+    // «Лихо!» — промчался впритирку к препятствию
+    if(!o.userData.nearDone&&!o.userData.ramp&&o.position.z>1.4){
+      o.userData.nearDone=true;
+      if(dxNear<1.7){
+        score+=5;popup('ЛИХО! +5','#c4f5a0');
+        playSfx('pick');
+      }
     }
   }
 }
@@ -1344,7 +1379,7 @@ function updateAnimals(dt,moveZ,t){
 function updatePlayer(dt,t){
   let steer=steerKeys+tiltSteer+steerSwipe;
   steer=Math.max(-1,Math.min(1,steer));
-  curSteer=steer;
+  lastSteer=steer;
   playerX+=steer*6.5*dt;
   playerX=Math.max(-MAX_X,Math.min(MAX_X,playerX));
   if(playerY>0||playerVY!==0){
@@ -1409,9 +1444,10 @@ function resetGame(){
   landT=0;rig.scale.set(1,1,1);
   boostEnergy=1;boostTapT=0;invulnT=0;boostWas=false;boosting=false;
   boostHeld=false;boostHeldTouch=false;
-  steerSwipe=0;curSteer=0;distAcc=0;trailAcc=0;
+  steerSwipe=0;
   spawnAcc=0;nextGap=7;
-  for(const m of trailPool)m.visible=false;
+  distScoreAcc=0;cameraRoll=0;lastSteer=0;trailAcc=0;trailIdx=0;
+  for(const tm of trailMeshes){tm.visible=false;tm.material.opacity=0;}
   player.position.set(0,0,0);
   rig.rotation.x=0;rig.rotation.z=0;
   camera.position.set(0,5.7,10.4);
@@ -1423,6 +1459,15 @@ function resetGame(){
 }
 
 // ==================== КНОПКИ ====================
+const rulesCard=$('rulesCard'),rulesToggle=$('rulesToggle'),rulesArrow=$('rulesArrow');
+rulesToggle.addEventListener('click',()=>{
+  const open=rulesCard.classList.toggle('open');
+  rulesArrow.textContent=open?'▴':'▾';
+});
+// на широком экране правила сразу открыты, на телефоне — свёрнуты
+if(window.innerWidth>900&&window.innerHeight>560){
+  rulesCard.classList.add('open');rulesArrow.textContent='▴';
+}
 document.getElementById('startBtn').addEventListener('click',()=>{
   initAudio();
   startScreen.style.display='none';
@@ -1526,14 +1571,18 @@ function animate(){
     const effSpeed=baseSpeed*(boosting?1.65:1);
     const moveZ=effSpeed*dt;
     dist+=moveZ;
-    distAcc+=moveZ;
-    while(distAcc>=2){score+=1;distAcc-=2;}
+    distScoreAcc+=moveZ;
+    if(distScoreAcc>=2){const ds=Math.floor(distScoreAcc/2);score+=ds;distScoreAcc-=ds*2;}
     updateInstancedWorld(moveZ);
     updateObstacles(moveZ);
     updatePickups(dt,moveZ,t);
     updateAnimals(dt,moveZ,t);
     updateScenery(moveZ);
-    updateTrail(dt,moveZ,playing);
+    if(playerY<=0.05){
+      trailAcc+=moveZ;
+      if(trailAcc>0.55){trailAcc=0;spawnTrailSeg();}
+    }
+    updateTrail(moveZ,dt);
     for(const m of mountains){
       m.position.z+=moveZ*0.18;
       if(m.position.z>20)m.position.z-=330;
@@ -1556,13 +1605,11 @@ function animate(){
         sprayAcc=0;
         emitDust(playerX-0.28,0.05,0.55,0xffffff);
         emitDust(playerX+0.28,0.05,0.55,0xffffff);
-        if(boosting){
-          for(let i=0;i<3;i++){
-            emitDust(playerX-0.42,0.12,0.75,0xeaf4ff);
-            emitDust(playerX+0.42,0.12,0.75,0xeaf4ff);
-          }
-        }
       }
+    }
+    if(boosting&&playerY<=0.05){
+      spawnParticle(playerX+(Math.random()-0.5)*0.5,0.15,0.6,0xffffff,1+Math.random()*2,(Math.random()-0.5)*1.4,4+Math.random()*4,0.4,0.9);
+      spawnParticle(playerX+(Math.random()-0.5)*0.5,0.12,0.7,0xe8f2fa,1+Math.random()*2,(Math.random()-0.5)*1.4,4+Math.random()*4,0.4,0.8);
     }
     camera.position.x=lerp(camera.position.x,playerX*0.55,Math.min(1,dt*5));
     camera.position.y=5.7+playerY*0.35;
@@ -1571,7 +1618,8 @@ function animate(){
       camera.position.y+=(Math.random()-0.5)*0.04;
     }
     camera.lookAt(playerX*0.7,0.4+playerY*0.4,-12);
-    camera.rotateZ(-curSteer*0.045);
+    cameraRoll=lerp(cameraRoll,-lastSteer*0.055,Math.min(1,dt*4));
+    camera.rotateZ(cameraRoll);
     const fovTarget=boosting?72:62;
     if(Math.abs(camera.fov-fovTarget)>0.1){
       camera.fov=lerp(camera.fov,fovTarget,Math.min(1,dt*5));
@@ -1579,7 +1627,7 @@ function animate(){
     }
     scoreEl.textContent=score;
     distEl.textContent=Math.floor(dist);
-    speedEl.textContent=((baseSpeed*(boosting?1.65:1))/12).toFixed(1)+'×';
+    speedEl.textContent=((baseSpeed*(boosting?1.65:1))/12).toFixed(2)+'×';
     boostFill.style.width=(boostEnergy*100).toFixed(1)+'%';
     vignetteEl.style.opacity=boosting?'0.85':'0';
   }
